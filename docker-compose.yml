@@ -1,0 +1,56 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: badminton-backend
+    ports:
+      - "6000:6000"
+    environment:
+      - NODE_ENV=production
+      - PORT=6000
+      - JWT_SECRET=your-super-secret-jwt-key-change-in-production
+      - JWT_EXPIRES_IN=7d
+      - MEMBER_BOOKING_START_HOUR=6
+      - MEMBER_BOOKING_END_HOUR=22
+      - GUEST_BOOKING_BLOCKED_START_HOUR=6
+      - GUEST_BOOKING_BLOCKED_END_HOUR=11
+      - SLOT_DURATION_MINUTES=60
+      - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID:-}
+      - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN:-}
+      - TWILIO_PHONE_NUMBER=${TWILIO_PHONE_NUMBER:-}
+      - RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID:-}
+      - RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET:-}
+    volumes:
+      - ./backend/database:/app/database
+    networks:
+      - badminton-network
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:6000/api/health', (res) => { process.exit(res.statusCode === 200 ? 0 : 1) }).on('error', () => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: badminton-frontend
+    ports:
+      - "6001:80"
+    depends_on:
+      - backend
+    networks:
+      - badminton-network
+    environment:
+      - VITE_API_BASE_URL=http://localhost:6000/api
+      - NODE_ENV=production
+      - DISABLE_HOST_CHECK=true
+
+networks:
+  badminton-network:
+    driver: bridge
+
+volumes:
+  db-data:
